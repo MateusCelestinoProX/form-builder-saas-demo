@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Formulário Novos Clientes — MATEUS CELESTINO PRO</title>
+  <meta name="description" content="Formulário exclusivo para novos clientes de automação de processos e inteligência artificial da Mateus Celestino Pro Automation Services.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- WebGL Background Canvas (Electric Blood Red Shaders) -->
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- Modal Pop-up Obrigatório (6 segundos) com MetaBalls Red Neon WebGL no Segundo Plano do Fundo -->
+  <div id="notice-modal-overlay" class="modal-overlay">
+    <canvas id="popup-metaballs-canvas"></canvas>
+    
+    <div class="glass-modal-card">
+      <div class="modal-badge">
+        <span class="badge-icon">⚠️</span>
+        <span>Aviso Importante</span>
+      </div>
+      <h2 class="modal-title">Seja muito bem-vindo!</h2>
+      <p class="modal-text">
+        Para ajudar e entender você e o seu negócio, aplicando a inteligência artificial aliada com a automação de processos, separe aproximadamente 20 minutos do seu tempo para preencher esse formulário rápido da melhor forma possível.
+      </p>
+      <div class="modal-footer">
+        <button id="notice-confirm-btn" class="liquid-btn modal-btn" disabled>
+          <span class="btn-spinner" id="btn-timer-spinner"></span>
+          <span id="btn-timer-text">Aguarde (6s)...</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Customizado Super Glassmorphism de Validação (Substitui o alert padrão do navegador) -->
+  <div id="validation-modal-overlay" class="modal-overlay" style="display: none;">
+    <div class="glass-modal-card validation-card">
+      <div class="modal-badge warning-badge">
+        <span class="badge-icon">🛑</span>
+        <span>Atenção: Campos Obrigatórios</span>
+      </div>
+      <h2 class="modal-title">Preenchimento Incompleto</h2>
+      <p class="modal-text" id="validation-modal-text">
+        Por favor, preencha todos os campos obrigatórios destacados em vermelho na etapa atual para conseguir avançar.
+      </p>
+      <div class="modal-footer">
+        <button type="button" id="validation-close-btn" class="liquid-btn primary-btn">
+          Entendido, vou preencher
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Container Principal Delimitado (Alinhado Perfeitamente com o Banner) -->
+  <div class="bounded-page-wrapper">
+
+    <!-- Card Unificado Estilo macOS Glass Window (Inspirado na Image1) -->
+    <div class="glass-app-frame">
+
+      <!-- Window Top Bar (Estilo macOS / Glass UI) -->
+      <div class="window-top-bar">
+        <div class="window-dots">
+          <span class="dot dot-red"></span>
+          <span class="dot dot-yellow"></span>
+          <span class="dot dot-green"></span>
+        </div>
+        <div class="window-title-tag">
+          <span>MATEUS CELESTINO PRO • FORM SYSTEM</span>
+        </div>
+        <div style="width: 50px;"></div>
+      </div>
+
+      <!-- Cover Video Header (Estilo Notion/Tally.so Cover com Loop) -->
+      <header class="hero-cover-container">
+        <div class="cover-video-wrapper">
+          <video id="header-hero-video" autoplay muted loop playsinline preload="auto">
+            <source src="media/header-cover.mp4" type="video/mp4">
+            Seu navegador não suporta a exibição de vídeos.
+          </video>
+          <div class="cover-gradient-overlay"></div>
+        </div>
+      </header>
+
+      <!-- Form Content Wrapper -->
+      <div class="form-content-area">
+        
+        <!-- Header Info Block -->
+        <div class="header-info-block">
+          <div class="brand-tag">
+            <span class="brand-dot"></span>
+            <span>MATEUS CELESTINO PRO AUTOMATION SERVICES</span>
+          </div>
+          <h1 class="form-title">Formulário Novos Clientes</h1>
+          <p class="form-subtitle">
+            A partir de agora, você receberá um trabalho único no mercado para alavancar os resultados da sua empresa. E para começar da melhor maneira, nós queremos te ouvir para te conhecer ainda mais.
+          </p>
+          <p class="form-notice">
+            🔒 Separamos algumas perguntas que você consegue responder em menos de 5 minutos e que fazem toda a diferença no sucesso do seu projeto.
+          </p>
+
+          <!-- Barra de Progresso Visual -->
+          <div class="progress-bar-container">
+            <div class="progress-labels">
+              <span id="progress-step-text">Etapa 1 de 4: Dados da Empresa</span>
+              <span id="progress-percentage-text">25%</span>
+            </div>
+            <div class="progress-track">
+              <div id="progress-fill" class="progress-fill" style="width: 25%;"></div>
+            </div>
+          </div>
+
+          <!-- Indicador de Passos das Abas -->
+          <div class="step-pills">
+            <div class="step-pill active" data-step="1">1. Empresa</div>
+            <div class="step-pill" data-step="2">2. Sócio</div>
+            <div class="step-pill" data-step="3">3. Negócio</div>
+            <div class="step-pill" data-step="4">4. IA & Meta</div>
+          </div>
+        </div>
+
+        <!-- Formulário Completo -->
+        <form id="mcp-client-form" novalidate>
+
+          <!-- ETAPA 1: DADOS DA EMPRESA -->
+          <section class="form-step-section active" data-step="1">
+            <div class="inner-glass-card">
+              <div class="section-header">
+                <div class="section-icon">🏢</div>
+                <div>
+                  <h2 class="section-title">Dados da Empresa</h2>
+                  <p class="section-desc">Informações cadastrais e institucionais da sua organização</p>
+                </div>
+              </div>
+
+              <div class="grid-form-2col">
+                <div class="input-group">
+                  <label for="empresa_razaoSocial">Razão Social <span class="req">*</span></label>
+                  <input type="text" id="empresa_razaoSocial" name="razaoSocial" placeholder="Ex: Celestino Automações Ltda">
+                </div>
+
+                <div class="input-group">
+                  <label for="empresa_cnpj">CNPJ <span class="req">*</span></label>
+                  <input type="text" id="empresa_cnpj" name="cnpj" placeholder="00.000.000/0001-00" maxlength="18">
+                </div>
+
+                <div class="input-group">
+                  <label for="empresa_email">E-mail Corporativo <span class="req">*</span></label>
+                  <input type="email" id="empresa_email" name="email" placeholder="contato@suaempresa.com.br">
+                </div>
+
+                <div class="input-group">
+                  <label for="empresa_telefone">Telefone / WhatsApp <span class="req">*</span></label>
+                  <input type="tel" id="empresa_telefone" name="telefone" placeholder="(00) 90000-0000" maxlength="15">
+                </div>
+
+                <div class="input-group">
+                  <label for="empresa_instagram">Instagram da Empresa</label>
+                  <input type="text" id="empresa_instagram" name="instagram" placeholder="@suaempresa">
+                </div>
+
+                <div class="input-group">
+                  <label for="empresa_estadoCidade">Estado e Cidade <span class="req">*</span></label>
+                  <input type="text" id="empresa_estadoCidade" name="estadoCidade" placeholder="Ex: São Paulo - SP">
+                </div>
+
+                <div class="input-group">
+                  <label for="empresa_bairro">Bairro <span class="req">*</span></label>
+                  <input type="text" id="empresa_bairro" name="bairro" placeholder="Ex: Itaim Bibi">
+                </div>
+
+                <div class="input-group full-width">
+                  <label for="empresa_enderecoCompleto">Rua - Número - Complemento (se houver) <span class="req">*</span></label>
+                  <input type="text" id="empresa_enderecoCompleto" name="enderecoCompleto" placeholder="Ex: Av. Paulista, 1000 - Cj 42">
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ETAPA 2: DADOS DO SÓCIO RESPONSÁVEL -->
+          <section class="form-step-section" data-step="2">
+            <div class="inner-glass-card">
+              <div class="section-header">
+                <div class="section-icon">👤</div>
+                <div>
+                  <h2 class="section-title">Dados do Sócio Responsável</h2>
+                  <p class="section-desc">Dados do responsável que conversou conosco e fechou o contrato</p>
+                </div>
+              </div>
+
+              <div class="grid-form-2col">
+                <div class="input-group full-width">
+                  <label for="socio_nome">Nome Completo do Sócio <span class="req">*</span></label>
+                  <input type="text" id="socio_nome" name="socio_nome" placeholder="Ex: Mateus Celestino">
+                </div>
+
+                <div class="input-group">
+                  <label for="socio_naturalidade">Naturalidade <span class="req">*</span></label>
+                  <input type="text" id="socio_naturalidade" name="socio_naturalidade" placeholder="Ex: Brasileiro / SP">
+                </div>
+
+                <div class="input-group">
+                  <label for="socio_dataNascimento">Data de Nascimento <span class="req">*</span></label>
+                  <input type="text" id="socio_dataNascimento" name="socio_dataNascimento" placeholder="DD/MM/AAAA" maxlength="10">
+                </div>
+
+                <div class="input-group">
+                  <label for="socio_cep">CEP <span class="req">*</span></label>
+                  <input type="text" id="socio_cep" name="socio_cep" placeholder="00000-000" maxlength="9">
+                </div>
+
+                <div class="input-group">
+                  <label for="socio_estadoCidade">Estado e Cidade <span class="req">*</span></label>
+                  <input type="text" id="socio_estadoCidade" name="socio_estadoCidade" placeholder="Ex: Rio de Janeiro - RJ">
+                </div>
+
+                <div class="input-group">
+                  <label for="socio_bairro">Bairro <span class="req">*</span></label>
+                  <input type="text" id="socio_bairro" name="socio_bairro" placeholder="Ex: Leblon">
+                </div>
+
+                <div class="input-group full-width">
+                  <label for="socio_telefoneContato">DDD + Telefone de Contato Direto <span class="req">*</span></label>
+                  <input type="tel" id="socio_telefoneContato" name="socio_telefoneContato" placeholder="(00) 90000-0000" maxlength="15">
+                  <small class="field-hint">Colocar o contato da pessoa que conversou conosco e fechou o contrato.</small>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ETAPA 3: PERFIL & DIAGNÓSTICO DO NEGÓCIO -->
+          <section class="form-step-section" data-step="3">
+            <div class="inner-glass-card">
+              <div class="section-header">
+                <div class="section-icon">📊</div>
+                <div>
+                  <h2 class="section-title">Perfil & Diagnóstico do Negócio</h2>
+                  <p class="section-desc">Queremos te conhecer em detalhes para alinhar a estratégia perfeita</p>
+                </div>
+              </div>
+
+              <!-- Idade -->
+              <div class="input-group full-width">
+                <label>Quantos anos você tem? <span class="req">*</span></label>
+                <div class="options-grid">
+                  <label class="custom-radio"><input type="radio" name="perfil_idade" value="Menos de 25 anos"><span>Menos de 25 anos</span></label>
+                  <label class="custom-radio"><input type="radio" name="perfil_idade" value="25 a 34 anos"><span>25 a 34 anos</span></label>
+                  <label class="custom-radio"><input type="radio" name="perfil_idade" value="35 a 44 anos"><span>35 a 44 anos</span></label>
+                  <label class="custom-radio"><input type="radio" name="perfil_idade" value="45 a 54 anos"><span>45 a 54 anos</span></label>
+                  <label class="custom-radio"><input type="radio" name="perfil_idade" value="55+ anos"><span>55+ anos</span></label>
+                </div>
+              </div>
+
+              <!-- Escolaridade -->
+              <div class="input-group full-width">
+                <label>Qual a sua escolaridade? <span class="req">*</span></label>
+                <div class="options-grid">
+                  <label class="custom-radio"><input type="radio" name="perfil_escolaridade" value="Ensino Médio"><span>Ensino Médio</span></label>
+                  <label class="custom-radio"><input type="radio" name="perfil_escolaridade" value="Ensino Superior Cursando/Incompleto"><span>Ensino Superior Cursando</span></label>
+                  <label class="custom-radio"><input type="radio" name="perfil_escolaridade" value="Ensino Superior Completo"><span>Ensino Superior Completo</span></label>
+                  <label class="custom-radio"><input type="radio" name="perfil_escolaridade" value="Pós-Graduação / MBA / Especialização"><span>Pós-Graduação / MBA</span></label>
+                  <label class="custom-radio"><input type="radio" name="perfil_escolaridade" value="Mestrado / Doutorado"><span>Mestrado / Doutorado</span></label>
+                </div>
+              </div>
+
+              <!-- Origem -->
+              <div class="input-group full-width">
+                <label>Como você ficou sabendo do nosso trabalho? <span class="req">*</span></label>
+                <div class="options-grid">
+                  <label class="custom-radio"><input type="radio" name="perfil_comoConheceu" value="Indicação de Cliente / Amigo"><span>Indicação</span></label>
+                  <label class="custom-radio"><input type="radio" name="perfil_comoConheceu" value="Instagram"><span>Instagram</span></label>
+                  <label class="custom-radio"><input type="radio" name="perfil_comoConheceu" value="Google / YouTube"><span>Google / YouTube</span></label>
+                  <label class="custom-radio"><input type="radio" name="perfil_comoConheceu" value="LinkedIn"><span>LinkedIn</span></label>
+                  <label class="custom-radio"><input type="radio" name="perfil_comoConheceu" value="Outro"><span>Outro</span></label>
+                </div>
+              </div>
+
+              <!-- Faturamento Mensal Atual -->
+              <div class="input-group full-width">
+                <label>Qual é a média do faturamento mensal da sua empresa? <span class="req">*</span></label>
+                <div class="options-grid">
+                  <label class="custom-radio"><input type="radio" name="perfil_faturamentoAtual" value="Até R$ 20.000/mês"><span>Até R$ 20.000 / mês</span></label>
+                  <label class="custom-radio"><input type="radio" name="perfil_faturamentoAtual" value="R$ 20.000 a R$ 50.000/mês"><span>R$ 20k a R$ 50k / mês</span></label>
+                  <label class="custom-radio"><input type="radio" name="perfil_faturamentoAtual" value="R$ 50.000 a R$ 100.000/mês"><span>R$ 50k a R$ 100k / mês</span></label>
+                  <label class="custom-radio"><input type="radio" name="perfil_faturamentoAtual" value="R$ 100.000 a R$ 300.000/mês"><span>R$ 100k a R$ 300k / mês</span></label>
+                  <label class="custom-radio"><input type="radio" name="perfil_faturamentoAtual" value="Acima de R$ 30.000/mês"><span>Acima de R$ 300.000 / mês</span></label>
+                </div>
+              </div>
+
+              <!-- Meta de Faturamento -->
+              <div class="input-group full-width">
+                <label for="perfil_metaFaturamento12m">Qual a sua meta de faturamento mensal daqui 12 meses? <span class="req">*</span></label>
+                <input type="text" id="perfil_metaFaturamento12m" name="metaFaturamento12m" placeholder="Ex: R$ 200.000 / mês">
+              </div>
+
+              <!-- Maior Dificuldade -->
+              <div class="input-group full-width">
+                <label for="perfil_dificuldadeMeta">Qual a sua maior dificuldade para bater essa meta? <span class="req">*</span></label>
+                <textarea id="perfil_dificuldadeMeta" name="dificuldadeMeta" rows="3" placeholder="Descreva os gargalos operacionais, vendas, equipe, processos..."></textarea>
+              </div>
+
+              <!-- Sentimento Desafio -->
+              <div class="input-group full-width">
+                <label for="perfil_sentimentoDesafio">Como você se sente hoje enfrentando esse desafio? <span class="req">*</span></label>
+                <textarea id="perfil_sentimentoDesafio" name="sentimentoDesafio" rows="3" placeholder="Ex: Sobregregado com processos manuais, confiante no produto porém travado na escala..."></textarea>
+              </div>
+
+              <!-- Motivo Escolha -->
+              <div class="input-group full-width">
+                <label for="perfil_motivoEscolhaExpectativa">Por que você escolheu Mateus Celestino? Qual a sua expectativa aqui? <span class="req">*</span></label>
+                <textarea id="perfil_motivoEscolhaExpectativa" name="motivoEscolhaExpectativa" rows="3" placeholder="Conte-nos o que te motivou a fechar com a gente e quais resultados espera..."></textarea>
+              </div>
+
+              <!-- Motivo Quase Não Fechou -->
+              <div class="input-group full-width">
+                <label for="perfil_motivoQuaseNaoFechou">Se você estava em dúvida se entrava para nossa agência, por qual motivo você QUASE não fez isso? <span class="req">*</span></label>
+                <textarea id="perfil_motivoQuaseNaoFechou" name="motivoQuaseNaoFechou" rows="3" placeholder="Seja 100% sincero. Isso nos ajuda a evoluir nosso atendimento..."></textarea>
+              </div>
+
+              <!-- Pergunta Café / Cerveja -->
+              <div class="input-group full-width">
+                <label for="perfil_perguntaCafeCerveja">Se você tomasse um café (ou uma cerveja) comigo, podendo perguntar qualquer coisa, qual seria a sua principal pergunta? <span class="req">*</span></label>
+                <textarea id="perfil_perguntaCafeCerveja" name="perguntaCafeCerveja" rows="3" placeholder="Escreva a sua pergunta sincera..."></textarea>
+              </div>
+
+            </div>
+          </section>
+
+          <!-- ETAPA 4: INTELIGÊNCIA ARTIFICIAL & INVESTIMENTO -->
+          <section class="form-step-section" data-step="4">
+            <div class="inner-glass-card">
+              <div class="section-header">
+                <div class="section-icon">🤖</div>
+                <div>
+                  <h2 class="section-title">Inteligência Artificial & Investimento</h2>
+                  <p class="section-desc">Entendendo a maturidade tecnológica e visão de futuro da sua empresa</p>
+                </div>
+              </div>
+
+              <!-- Conhecimento IA -->
+              <div class="input-group full-width">
+                <label>O quanto você sabe sobre IA? <span class="req">*</span></label>
+                <div class="options-grid">
+                  <label class="custom-radio"><input type="radio" name="ia_conhecimentoIA" value="1 - Totalmente Iniciante"><span>1 - Nível Iniciante</span></label>
+                  <label class="custom-radio"><input type="radio" name="ia_conhecimentoIA" value="2 - Conhecimento Básico"><span>2 - Uso Básico (ChatGPT)</span></label>
+                  <label class="custom-radio"><input type="radio" name="ia_conhecimentoIA" value="3 - Intermediário"><span>3 - Intermediário</span></label>
+                  <label class="custom-radio"><input type="radio" name="ia_conhecimentoIA" value="4 - Avançado (Uso Agentes/Automações)"><span>4 - Nível Avançado</span></label>
+                </div>
+              </div>
+
+              <!-- Já tentou IA -->
+              <div class="input-group full-width">
+                <label for="ia_jaTentouIA">Já tentou implementar IA na sua empresa anteriormente? <span class="req">*</span></label>
+                <textarea id="ia_jaTentouIA" name="jaTentouIA" rows="2" placeholder="Ex: Sim, tentei usar ferramentas de atendimento automático / Não, será minha primeira experiência..."></textarea>
+              </div>
+
+              <!-- Expectativa IA -->
+              <div class="input-group full-width">
+                <label for="ia_expectativaIA">O que você mais espera conseguir implementando IA na sua operação? <span class="req">*</span></label>
+                <textarea id="ia_expectativaIA" name="expectativaIA" rows="3" placeholder="Ex: Reduzir tempo de atendimento, economizar horas da equipe, automatizar tarefas repetitivas..."></textarea>
+              </div>
+
+              <!-- Descrição detalhada do Negócio -->
+              <div class="input-group full-width">
+                <label for="ia_descricaoNegocio">Eu quero saber mais sobre o seu negócio! Descreva o seu negócio para mim, da forma mais detalhada possível. <span class="req">*</span></label>
+                <textarea id="ia_descricaoNegocio" name="descricaoNegocio" rows="5" placeholder="Conte como funciona seu modelo de vendas, quem é o seu cliente ideal, quais produtos/serviços vende, tamanho da equipe..."></textarea>
+              </div>
+
+              <!-- Orçamento Disponível -->
+              <div class="input-group full-width">
+                <label>Qual o seu orçamento disponível para investimentos em tecnologia/automação? <span class="req">*</span></label>
+                <div class="options-grid">
+                  <label class="custom-radio"><input type="radio" name="ia_orcamentoDisponivel" value="Até R$ 5.000"><span>Até R$ 5.000</span></label>
+                  <label class="custom-radio"><input type="radio" name="ia_orcamentoDisponivel" value="R$ 5.000 a R$ 15.000"><span>R$ 5.000 a R$ 15.000</span></label>
+                  <label class="custom-radio"><input type="radio" name="ia_orcamentoDisponivel" value="R$ 15.000 a R$ 30.000"><span>R$ 15.000 a R$ 30.000</span></label>
+                  <label class="custom-radio"><input type="radio" name="ia_orcamentoDisponivel" value="Acima de R$ 30.000"><span>Acima de R$ 30.000</span></label>
+                </div>
+              </div>
+
+            </div>
+          </section>
+
+          <!-- Navegação / Botoes de Ação -->
+          <div class="form-actions-bar">
+            <button type="button" id="prev-btn" class="glass-btn secondary-btn" style="display: none;">
+              ← Voltar
+            </button>
+
+            <button type="button" id="next-btn" class="liquid-btn primary-btn">
+              Próxima Etapa →
+            </button>
+
+            <button type="submit" id="submit-btn" class="liquid-btn success-btn" style="display: none;">
+              <span class="btn-text">🚀 Enviar Formulário</span>
+              <span class="btn-loader" style="display: none;"></span>
+            </button>
+          </div>
+
+        </form>
+      </div>
+
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer-container">
+      <p>© 2026 MATEUS CELESTINO PRO AUTOMATION SERVICES. Todos os direitos reservados.</p>
+    </footer>
+
+  </div>
+
+  <!-- Modal de Sucesso -->
+  <div id="success-modal-overlay" class="modal-overlay" style="display: none;">
+    <div class="glass-modal-card success-card">
+      <div class="success-icon-wrapper">
+        <svg class="checkmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52">
+          <circle class="checkmark-circle" cx="26" cy="26" r="25" fill="none"/>
+          <path class="checkmark-check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
+        </svg>
+      </div>
+      <h2 class="modal-title">Formulário Enviado com Sucesso!</h2>
+      <p class="modal-text">
+        Muito obrigado por compartilhar os detalhes do seu negócio! Suas respostas foram salvas com sucesso em nosso sistema e nossa equipe já está analisando para iniciar o seu projeto.
+      </p>
+      <div class="modal-footer">
+        <button type="button" onclick="window.location.reload();" class="liquid-btn primary-btn">
+          Concluir
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="shaders.js"></script>
+  <script src="metaballs.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

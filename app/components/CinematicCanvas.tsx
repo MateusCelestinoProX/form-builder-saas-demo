@@ -1,0 +1,247 @@
+"use client";
+
+import React, { useEffect, useRef } from 'react';
+import Beams from './Beams';
+import ColorBends from './ColorBends';
+import Galaxy from './Galaxy';
+
+interface CinematicCanvasProps {
+  shaderStep?: number; // 1..4 (Original Shaders), 5: Beams, 6: ColorBends, 7: Galaxy
+  colorHex?: string;   // Active brand color hex
+}
+
+// Convert Hex to RGB [0-1]
+function hexToRgb(hex: string): [number, number, number] {
+  let c = hex.replace('#', '');
+  if (c.length === 3) c = c.split('').map(x => x + x).join('');
+  const num = parseInt(c, 16) || 0;
+  return [(num >> 16 & 255) / 255, (num >> 8 & 255) / 255, (num & 255) / 255];
+}
+
+// Map Hex color to Hue angle (0 - 360) for Galaxy component
+function hexToHueShift(hex: string): number {
+  const [r, g, b] = hexToRgb(hex);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  let h = 0;
+  if (max === min) h = 0;
+  else if (max === r) h = (60 * ((g - b) / (max - min)) + 360) % 360;
+  else if (max === g) h = (60 * ((b - r) / (max - min)) + 120) % 360;
+  else h = (60 * ((r - g) / (max - min)) + 240) % 360;
+  return Math.round(h);
+}
+
+export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033' }: CinematicCanvasProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // Native WebGL Shader Engine for Steps 1 - 4
+  useEffect(() => {
+    if (shaderStep > 4) return;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    if (!gl) return;
+
+    let animFrameId: number;
+    let time = 0;
+    let lastTime = performance.now();
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    };
+
+    window.addEventListener('resize', resize);
+    resize();
+
+    const vsSource = `
+      attribute vec2 aPosition;
+      varying vec2 vUv;
+      void main() {
+        vUv = aPosition * 0.5 + 0.5;
+        gl_Position = vec4(aPosition, 0.0, 1.0);
+      }
+    `;
+
+    const fsSource = `
+      precision highp float;
+      uniform vec2 uResolution;
+      uniform float uTime;
+      uniform vec3 uColor;
+      uniform float uStep;
+      varying vec2 vUv;
+
+      void main() {
+        vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution) / uResolution.y;
+        float t = uTime * 0.6;
+
+        vec3 col = vec3(0.02, 0.02, 0.04);
+
+        if (uStep == 1.0) {
+          // DarkVeil
+          float w1 = sin(uv.x * 4.0 + t) * cos(uv.y * 3.5 - t * 0.9);
+          float w2 = cos(uv.x * 6.0 - t * 1.4) * sin(uv.y * 5.0 + t * 1.1);
+          float wave = (w1 + w2) * 0.5;
+          col = mix(col, uColor, smoothstep(-0.6, 0.7, wave));
+          col += uColor * pow(max(0.0, wave), 2.0) * 0.5;
+        } else if (uStep == 2.0) {
+          // Strands
+          for (int i = 0; i < 5; i++) {
+            float fi = float(i);
+            float freq = (2.0 + fi * 0.6);
+            float spd = 1.2 + fi * 0.5;
+            float w = sin(uv.x * freq + t * spd) * 0.35;
+            float d = abs(uv.y - w);
+            float glow = 0.03 / (d + 0.025);
+            col += uColor * (glow * glow) * 0.6;
+          }
+        } else if (uStep == 3.0) {
+          // Balatro
+          float len = length(uv);
+          float angle = atan(uv.y, uv.x) + t * 0.45;
+          vec2 rotUv = vec2(len * cos(angle), len * sin(angle)) * 6.0;
+          for(int i = 0; i < 3; i++) {
+            rotUv += sin(rotUv.yx + vec2(t * 0.5, t * 0.4));
+          }
+          float pattern = sin(rotUv.x + rotUv.y) * 0.5 + 0.5;
+          col = mix(col, uColor, pattern * 0.7);
+          col += uColor * pow(pattern, 3.0) * 0.5;
+        } else {
+          // LiquidEther
+          vec2 q = vec2(sin(uv.x * 2.5 + t * 0.5), cos(uv.y * 2.5 + t * 0.4));
+          vec2 r = vec2(sin(uv.x + 4.5 * q.x + t * 0.6), cos(uv.y + 4.5 * q.y + t * 0.5));
+          float f = sin(uv.x * r.x + uv.y * r.y) * 0.5 + 0.5;
+          col = mix(col, uColor, clamp(f * f * 2.2, 0.0, 1.0));
+        }
+
+        float vignette = length(uv);
+        col *= smoothstep(1.4, 0.3, vignette);
+
+        gl_FragColor = vec4(col * 1.1, 1.0);
+      }
+    `;
+
+    const createShader = (type: number, source: string) => {
+      const s = gl.createShader(type)!;
+      gl.shaderSource(s, source);
+      gl.compileShader(s);
+      return s;
+    };
+
+    const vs = createShader(gl.VERTEX_SHADER, vsSource);
+    const fs = createShader(gl.FRAGMENT_SHADER, fsSource);
+    const program = gl.createProgram()!;
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.linkProgram(program);
+    gl.useProgram(program);
+
+    const posBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+      -1, -1,  1, -1, -1,  1,
+      -1,  1,  1, -1,  1,  1
+    ]), gl.STATIC_DRAW);
+
+    const posLoc = gl.getAttribLocation(program, 'aPosition');
+    gl.enableVertexAttribArray(posLoc);
+    gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+    const resLoc = gl.getUniformLocation(program, 'uResolution');
+    const timeLoc = gl.getUniformLocation(program, 'uTime');
+    const colorLoc = gl.getUniformLocation(program, 'uColor');
+    const stepLoc = gl.getUniformLocation(program, 'uStep');
+
+    const render = (timestamp: number) => {
+      const dt = (timestamp - lastTime) * 0.001;
+      lastTime = timestamp;
+      time += dt;
+
+      gl.clear(gl.COLOR_BUFFER_BIT);
+
+      gl.uniform2f(resLoc, canvas.width, canvas.height);
+      gl.uniform1f(timeLoc, time);
+      gl.uniform1f(stepLoc, shaderStep);
+
+      const [r, g, b] = hexToRgb(colorHex);
+      gl.uniform3f(colorLoc, r, g, b);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+      animFrameId = requestAnimationFrame(render);
+    };
+
+    animFrameId = requestAnimationFrame(render);
+
+    return () => {
+      window.removeEventListener('resize', resize);
+      cancelAnimationFrame(animFrameId);
+    };
+  }, [shaderStep, colorHex]);
+
+  // Step 5: React Bits <Beams />
+  if (shaderStep === 5) {
+    const BeamsComp = Beams as any;
+    return (
+      <div className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-85">
+        <BeamsComp 
+          lightColor={colorHex}
+          beamWidth={2.5}
+          beamHeight={18}
+          beamNumber={14}
+          speed={2.2}
+          noiseIntensity={1.5}
+        />
+      </div>
+    );
+  }
+
+  // Step 6: React Bits <ColorBends />
+  if (shaderStep === 6) {
+    const ColorBendsComp = ColorBends as any;
+    return (
+      <div className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-80">
+        <ColorBendsComp 
+          colors={[colorHex, '#000000', colorHex]}
+          rotation={45}
+          speed={0.3}
+          scale={1.2}
+          frequency={1.5}
+          warpStrength={1.2}
+          intensity={1.8}
+        />
+      </div>
+    );
+  }
+
+  // Step 7: React Bits <Galaxy />
+  if (shaderStep === 7) {
+    const GalaxyComp = Galaxy as any;
+    const hueShift = hexToHueShift(colorHex);
+    return (
+      <div className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-80">
+        <GalaxyComp 
+          hueShift={hueShift}
+          density={1.6}
+          glowIntensity={0.9}
+          saturation={1.0}
+          starSpeed={0.8}
+          mouseInteraction={true}
+          mouseRepulsion={true}
+        />
+      </div>
+    );
+  }
+
+  // Native WebGL shaders (Steps 1..4)
+  return (
+    <canvas 
+      ref={canvasRef} 
+      className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-80"
+    />
+  );
+}
