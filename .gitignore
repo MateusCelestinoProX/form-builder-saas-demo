@@ -34,3 +34,4 @@ data/
 
 # graphify
 graphify-out/
+.env*
