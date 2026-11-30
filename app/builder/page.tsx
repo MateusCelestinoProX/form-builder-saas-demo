@@ -613,7 +613,7 @@ function BuilderContent() {
           <main className="w-full space-y-6 animate-fadeIn">
             
             {/* Step Navigation Bar */}
-            <div className="bg-[#0b0c16]/90 backdrop-blur-2xl border border-white/25 shadow-2xl p-3 rounded-2xl flex items-center justify-between overflow-x-auto gap-4">
+            <div className="relative z-10 w-full bg-[#0b0c16]/95 backdrop-blur-2xl border border-white/30 shadow-2xl p-3.5 rounded-2xl flex items-center justify-between overflow-x-auto gap-4">
               <div className="flex items-center gap-2">
                 {pages.map((p, idx) => (
                   <button
