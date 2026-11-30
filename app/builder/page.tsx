@@ -613,20 +613,33 @@ function BuilderContent() {
           <main className="w-full space-y-6 animate-fadeIn">
             
             {/* Step Navigation Bar */}
-            <div className="ultra-glass-card p-4 rounded-2xl flex items-center justify-between overflow-x-auto gap-4">
+            <div className="bg-[#0b0c16]/90 backdrop-blur-2xl border border-white/25 shadow-2xl p-3 rounded-2xl flex items-center justify-between overflow-x-auto gap-4">
               <div className="flex items-center gap-2">
                 {pages.map((p, idx) => (
                   <button
                     key={p.id}
                     onClick={() => setActivePageId(p.id)}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${activePageId === p.id ? 'bg-[var(--accent-color)] text-white shadow-lg shadow-[var(--accent-glow)]' : 'bg-white/5 hover:bg-white/10 text-slate-300'}`}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2.5 cursor-pointer select-none ${
+                      activePageId === p.id
+                        ? 'bg-[var(--accent-color)] text-white shadow-xl shadow-[var(--accent-glow)] border-2 border-white/60 ring-2 ring-[var(--accent-color)]/40 scale-[1.02]'
+                        : 'bg-[#181928]/95 hover:bg-[#22253a] text-white border border-white/25 hover:border-white/50 shadow-md'
+                    }`}
                   >
-                    <span>Etapa {idx + 1}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-black ${
+                        activePageId === p.id
+                          ? 'bg-black/35 text-white border border-white/40'
+                          : 'bg-white/15 text-white/90 border border-white/20'
+                      }`}
+                    >
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span className="font-extrabold tracking-wide text-white">Etapa {idx + 1}</span>
                     {pages.length > 1 && activePageId === p.id && userRole === 'admin' && (
                       <span 
                         onClick={(e) => { e.stopPropagation(); deletePage(p.id); }}
-                        className="hover:text-red-200 p-0.5"
-                        title="Excluir página"
+                        className="hover:bg-black/40 text-white/90 hover:text-white p-1 rounded-md transition-colors ml-0.5"
+                        title="Excluir etapa"
                       >
                         <X size={12} />
                       </span>
@@ -638,9 +651,9 @@ function BuilderContent() {
               {userRole === 'admin' && (
                 <button
                   onClick={addPage}
-                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 border border-white/20 text-white flex items-center gap-1.5 transition-all shrink-0 cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-extrabold bg-white/15 hover:bg-white/25 border-2 border-white/35 hover:border-white/60 text-white flex items-center gap-1.5 transition-all shrink-0 cursor-pointer shadow-lg shadow-black/40"
                 >
-                  <Plus size={14} /> Adicionar Etapa
+                  <Plus size={14} className="text-white" /> Adicionar Etapa
                 </button>
               )}
             </div>
@@ -712,7 +725,7 @@ function BuilderContent() {
                         setPages(updated);
                         showToast(`🌌 Shader alterado para ${s.name}`);
                       }}
-                      className={`p-2.5 rounded-xl border text-[11px] font-bold transition-all cursor-pointer ${currentPage?.shaderStep === s.step ? 'bg-[var(--accent-color)] text-white border-[var(--accent-color)] shadow-lg' : 'bg-white/5 border-white/10 hover:border-white/20 text-slate-300'}`}
+                      className={`p-2.5 rounded-xl border text-[11px] font-bold transition-all cursor-pointer ${currentPage?.shaderStep === s.step ? 'bg-[var(--accent-color)] text-white border-2 border-white/50 shadow-lg ring-1 ring-[var(--accent-glow)]' : 'bg-[#141524]/90 border-white/20 hover:border-white/40 text-white hover:bg-[#1f2136]'}`}
                     >
                       {s.step}. {s.name}
                     </button>
@@ -1073,7 +1086,7 @@ function BuilderContent() {
                   <button 
                     disabled={currentPageIndex === 0}
                     onClick={() => setActivePageId(pages[currentPageIndex - 1].id)}
-                    className="px-4 py-2 rounded-xl text-xs font-bold bg-white/5 hover:bg-white/10 text-slate-300 disabled:opacity-30 cursor-pointer"
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-[#161726]/90 border border-white/20 text-slate-100 hover:text-white hover:bg-[#222438] disabled:opacity-30 cursor-pointer shadow-md"
                   >
                     ← Voltar
                   </button>
