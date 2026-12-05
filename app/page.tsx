@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -15,9 +15,13 @@ import CinematicCanvas from './components/CinematicCanvas';
 import DemoShowcaseIntro from './components/DemoShowcaseIntro';
 import DemoControlDock from './components/DemoControlDock';
 
+// Flag em memória de módulo: garante que a intro só apareça no carregamento inicial / F5,
+// nunca ao retornar de outra rota (ex: /builder -> /) na mesma sessão de página.
+let hasShownIntroInSession = false;
+
 export default function Home() {
   const router = useRouter();
-  const [showIntro, setShowIntro] = useState(true);
+  const [showIntro, setShowIntro] = useState(() => !hasShownIntroInSession);
   const [userRole, setUserRole] = useState<'admin' | 'visitor'>('visitor');
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
   const [forms, setForms] = useState<SavedForm[]>([]);
@@ -29,6 +33,17 @@ export default function Home() {
   const [passwordError, setPasswordError] = useState('');
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (showIntro) {
+      hasShownIntroInSession = true;
+    }
+  }, [showIntro]);
+
+  const handleIntroComplete = useCallback(() => {
+    hasShownIntroInSession = true;
+    setShowIntro(false);
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -159,7 +174,7 @@ export default function Home() {
       <AnimatePresence mode="wait">
         {showIntro && (
           <DemoShowcaseIntro 
-            onComplete={() => setShowIntro(false)} 
+            onComplete={handleIntroComplete} 
             accentColor="#FF0033" 
           />
         )}
@@ -169,7 +184,6 @@ export default function Home() {
       <DemoControlDock
         userRole={userRole}
         onSwitchRole={switchRole}
-        onReplayIntro={() => setShowIntro(true)}
         onResetMockData={resetMockData}
         accentColor="#FF0033"
       />

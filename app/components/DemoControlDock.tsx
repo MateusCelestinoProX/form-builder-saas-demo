@@ -2,12 +2,11 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Shield, User, RotateCcw, Sparkles, ChevronUp, ChevronDown, Check, KeyRound } from 'lucide-react';
+import { Shield, User, RotateCcw, Sparkles, ChevronUp, ChevronDown } from 'lucide-react';
 
 interface DemoControlDockProps {
   userRole: 'admin' | 'visitor';
   onSwitchRole: (role: 'admin' | 'visitor') => void;
-  onReplayIntro: () => void;
   onResetMockData: () => void;
   accentColor?: string;
 }
@@ -15,7 +14,6 @@ interface DemoControlDockProps {
 export default function DemoControlDock({
   userRole,
   onSwitchRole,
-  onReplayIntro,
   onResetMockData,
   accentColor = '#FF0033'
 }: DemoControlDockProps) {
@@ -78,17 +76,6 @@ export default function DemoControlDock({
                   <User size={12} /> Visitante
                 </button>
               </div>
-
-              {/* Replay Intro Animation */}
-              <button
-                onClick={onReplayIntro}
-                className="w-full px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-semibold flex items-center justify-between transition-all"
-              >
-                <span className="flex items-center gap-1.5">
-                  <Play size={12} style={{ color: accentColor }} /> Rever Animação Inicial
-                </span>
-                <span className="text-[10px] text-slate-400">Cinematic</span>
-              </button>
 
               {/* Reset Mock Data */}
               <button

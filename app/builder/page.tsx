@@ -436,7 +436,6 @@ function BuilderContent() {
       <DemoControlDock
         userRole={userRole}
         onSwitchRole={switchRole}
-        onReplayIntro={() => router.push('/')}
         onResetMockData={resetMockData}
         accentColor={accentColor}
       />
