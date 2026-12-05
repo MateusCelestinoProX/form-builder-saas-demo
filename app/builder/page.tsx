@@ -606,7 +606,7 @@ function BuilderContent() {
       </header>
 
       {/* MAIN CONTAINER */}
-      <div className="flex-1 max-w-6xl w-full mx-auto p-6 flex flex-col items-center">
+      <div className="relative z-10 flex-1 max-w-6xl w-full mx-auto p-6 flex flex-col items-center">
 
         {/* TAB 1: FORM & PAGE EDITOR */}
         {activeTab === 'editor' && (
