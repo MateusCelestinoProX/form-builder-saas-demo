@@ -218,12 +218,14 @@ export default function Galaxy({
 
     function resize() {
       const scale = 1;
-      renderer.setSize(ctn.offsetWidth * scale, ctn.offsetHeight * scale);
+      const w = ctn.offsetWidth || window.innerWidth || 1;
+      const h = ctn.offsetHeight || window.innerHeight || 1;
+      renderer.setSize(w * scale, h * scale);
       if (program) {
         program.uniforms.uResolution.value = new Color(
           gl.canvas.width,
           gl.canvas.height,
-          gl.canvas.width / gl.canvas.height
+          gl.canvas.width / Math.max(1, gl.canvas.height)
         );
       }
     }

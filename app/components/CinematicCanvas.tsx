@@ -32,18 +32,63 @@ function hexToHueShift(hex: string): number {
   return Math.round(h);
 }
 
+const SHADER_STEPS = [1, 2, 3, 4, 5, 6, 7];
+
+function shuffleSteps(items: number[], avoidFirst?: number): number[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  if (avoidFirst !== undefined && arr.length > 1 && arr[0] === avoidFirst) {
+    const swapIdx = 1 + Math.floor(Math.random() * (arr.length - 1));
+    [arr[0], arr[swapIdx]] = [arr[swapIdx], arr[0]];
+  }
+  return arr;
+}
+
 export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033', autoCycle = true }: CinematicCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [activeStep, setActiveStep] = useState<number>(shaderStep);
+  const queueRef = useRef<number[]>([]);
+  const queueIdxRef = useRef<number>(0);
+  const prevPropStepRef = useRef<number>(shaderStep);
 
   useEffect(() => {
-    setActiveStep(shaderStep);
+    if (prevPropStepRef.current !== shaderStep) {
+      prevPropStepRef.current = shaderStep;
+      setActiveStep(shaderStep);
+    }
   }, [shaderStep]);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      (window as unknown as Record<string, unknown>).__FORM_BUILDER_SHADER_STEPS = SHADER_STEPS;
+      (window as unknown as Record<string, unknown>).__formBuilderShaderStep = activeStep;
+      (window as unknown as Record<string, unknown>).__setFormBuilderShaderStep = (step: number) => {
+        if (SHADER_STEPS.includes(step)) {
+          setActiveStep(step);
+        }
+      };
+    }
+  }, [activeStep]);
+
+  useEffect(() => {
     if (!autoCycle) return;
+    queueRef.current = shuffleSteps(SHADER_STEPS);
+    queueIdxRef.current = 0;
+    setActiveStep(queueRef.current[0]);
+
     const interval = setInterval(() => {
-      setActiveStep((prev) => (prev % 7) + 1);
+      const nextIdx = queueIdxRef.current + 1;
+      if (nextIdx >= queueRef.current.length) {
+        const lastStep = queueRef.current[queueRef.current.length - 1];
+        queueRef.current = shuffleSteps(SHADER_STEPS, lastStep);
+        queueIdxRef.current = 0;
+      } else {
+        queueIdxRef.current = nextIdx;
+      }
+      setActiveStep(queueRef.current[queueIdxRef.current]);
     }, 3000);
     return () => clearInterval(interval);
   }, [autoCycle]);
@@ -64,8 +109,8 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033', 
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = window.innerWidth * dpr;
-      canvas.height = window.innerHeight * dpr;
+      canvas.width = (window.innerWidth || 1280) * dpr;
+      canvas.height = (window.innerHeight || 720) * dpr;
       gl.viewport(0, 0, canvas.width, canvas.height);
     };
 
@@ -140,18 +185,45 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033', 
     `;
 
     const createShader = (type: number, source: string) => {
-      const s = gl.createShader(type)!;
+      const s = gl.createShader(type);
+      if (!s) return null;
       gl.shaderSource(s, source);
       gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        console.error('Shader compile error:', gl.getShaderInfoLog(s));
+        gl.deleteShader(s);
+        return null;
+      }
       return s;
     };
 
     const vs = createShader(gl.VERTEX_SHADER, vsSource);
     const fs = createShader(gl.FRAGMENT_SHADER, fsSource);
-    const program = gl.createProgram()!;
+    if (!vs || !fs) {
+      if (vs) gl.deleteShader(vs);
+      if (fs) gl.deleteShader(fs);
+      window.removeEventListener('resize', resize);
+      return;
+    }
+
+    const program = gl.createProgram();
+    if (!program) {
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      window.removeEventListener('resize', resize);
+      return;
+    }
     gl.attachShader(program, vs);
     gl.attachShader(program, fs);
     gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.error('Program link error:', gl.getProgramInfoLog(program));
+      gl.deleteProgram(program);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      window.removeEventListener('resize', resize);
+      return;
+    }
     gl.useProgram(program);
 
     const posBuf = gl.createBuffer();
@@ -194,6 +266,10 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033', 
     return () => {
       window.removeEventListener('resize', resize);
       cancelAnimationFrame(animFrameId);
+      gl.deleteBuffer(posBuf);
+      gl.deleteProgram(program);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
     };
   }, [activeStep, colorHex]);
 
@@ -201,7 +277,7 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033', 
   if (activeStep === 5) {
     const BeamsComp = Beams as any;
     return (
-      <div className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-85">
+      <div data-shader-step={activeStep} className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-85">
         <BeamsComp 
           lightColor={colorHex}
           beamWidth={2.5}
@@ -218,7 +294,7 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033', 
   if (activeStep === 6) {
     const ColorBendsComp = ColorBends as any;
     return (
-      <div className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-80">
+      <div data-shader-step={activeStep} className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-80">
         <ColorBendsComp 
           colors={[colorHex, '#000000', colorHex]}
           rotation={45}
@@ -237,7 +313,7 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033', 
     const GalaxyComp = Galaxy as any;
     const hueShift = hexToHueShift(colorHex);
     return (
-      <div className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-80">
+      <div data-shader-step={activeStep} className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-80">
         <GalaxyComp 
           hueShift={hueShift}
           density={1.6}
@@ -254,7 +330,8 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033', 
   // Native WebGL shaders (Steps 1..4)
   return (
     <canvas 
-      ref={canvasRef} 
+      ref={canvasRef}
+      data-shader-step={activeStep}
       className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-80"
     />
   );

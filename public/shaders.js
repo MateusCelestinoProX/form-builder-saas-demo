@@ -4,6 +4,19 @@
    ========================================================================== */
 
 class ShaderEngine {
+  static shuffleSteps(items, avoidFirst) {
+    const arr = [...items];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    if (avoidFirst !== undefined && arr.length > 1 && arr[0] === avoidFirst) {
+      const swapIdx = 1 + Math.floor(Math.random() * (arr.length - 1));
+      [arr[0], arr[swapIdx]] = [arr[swapIdx], arr[0]];
+    }
+    return arr;
+  }
+
   constructor(canvasId) {
     this.canvas = document.getElementById(canvasId);
     if (!this.canvas) return;
@@ -14,8 +27,11 @@ class ShaderEngine {
       return;
     }
 
-    this.currentStep = 1;
-    this.targetStep = 1;
+    this.steps = [1, 2, 3, 4];
+    this.queue = ShaderEngine.shuffleSteps(this.steps);
+    this.queueIndex = 0;
+    this.currentStep = this.queue[0];
+    this.targetStep = this.queue[0];
     this.transitionProgress = 1.0;
     this.time = 0;
     this.lastTime = performance.now();
@@ -27,15 +43,21 @@ class ShaderEngine {
     requestAnimationFrame((t) => this.render(t));
 
     this.autoCycleInterval = setInterval(() => {
-      this.setStep((this.targetStep % 4) + 1);
+      this.queueIndex += 1;
+      if (this.queueIndex >= this.queue.length) {
+        const lastStep = this.queue[this.queue.length - 1];
+        this.queue = ShaderEngine.shuffleSteps(this.steps, lastStep);
+        this.queueIndex = 0;
+      }
+      this.setStep(this.queue[this.queueIndex]);
     }, 3000);
   }
 
   resize() {
     if (!this.canvas) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.width = window.innerWidth;
-    this.height = window.innerHeight;
+    this.width = window.innerWidth || 1280;
+    this.height = window.innerHeight || 720;
     this.canvas.width = this.width * dpr;
     this.canvas.height = this.height * dpr;
     this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -259,7 +281,7 @@ class ShaderEngine {
       gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
 
       const resLoc = gl.getUniformLocation(program, 'uResolution');
-      gl.uniform2f(resLoc, this.width, this.height);
+      gl.uniform2f(resLoc, this.canvas.width, this.canvas.height);
 
       const timeLoc = gl.getUniformLocation(program, 'uTime');
       gl.uniform1f(timeLoc, this.time);
