@@ -25,6 +25,10 @@ class ShaderEngine {
 
     window.addEventListener('resize', () => this.resize());
     requestAnimationFrame((t) => this.render(t));
+
+    this.autoCycleInterval = setInterval(() => {
+      this.setStep((this.targetStep % 4) + 1);
+    }, 3000);
   }
 
   resize() {

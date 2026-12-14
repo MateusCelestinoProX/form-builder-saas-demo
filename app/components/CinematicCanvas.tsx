@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Beams from './Beams';
 import ColorBends from './ColorBends';
 import Galaxy from './Galaxy';
@@ -8,6 +8,7 @@ import Galaxy from './Galaxy';
 interface CinematicCanvasProps {
   shaderStep?: number; // 1..4 (Original Shaders), 5: Beams, 6: ColorBends, 7: Galaxy
   colorHex?: string;   // Active brand color hex
+  autoCycle?: boolean; // Alterna automaticamente entre os shaders a cada 3000ms
 }
 
 // Convert Hex to RGB [0-1]
@@ -31,12 +32,25 @@ function hexToHueShift(hex: string): number {
   return Math.round(h);
 }
 
-export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033' }: CinematicCanvasProps) {
+export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033', autoCycle = true }: CinematicCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [activeStep, setActiveStep] = useState<number>(shaderStep);
+
+  useEffect(() => {
+    setActiveStep(shaderStep);
+  }, [shaderStep]);
+
+  useEffect(() => {
+    if (!autoCycle) return;
+    const interval = setInterval(() => {
+      setActiveStep((prev) => (prev % 7) + 1);
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [autoCycle]);
 
   // Native WebGL Shader Engine for Steps 1 - 4
   useEffect(() => {
-    if (shaderStep > 4) return;
+    if (activeStep > 4) return;
 
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -165,7 +179,7 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033' }
 
       gl.uniform2f(resLoc, canvas.width, canvas.height);
       gl.uniform1f(timeLoc, time);
-      gl.uniform1f(stepLoc, shaderStep);
+      gl.uniform1f(stepLoc, activeStep);
 
       const [r, g, b] = hexToRgb(colorHex);
       gl.uniform3f(colorLoc, r, g, b);
@@ -181,10 +195,10 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033' }
       window.removeEventListener('resize', resize);
       cancelAnimationFrame(animFrameId);
     };
-  }, [shaderStep, colorHex]);
+  }, [activeStep, colorHex]);
 
   // Step 5: React Bits <Beams />
-  if (shaderStep === 5) {
+  if (activeStep === 5) {
     const BeamsComp = Beams as any;
     return (
       <div className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-85">
@@ -201,7 +215,7 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033' }
   }
 
   // Step 6: React Bits <ColorBends />
-  if (shaderStep === 6) {
+  if (activeStep === 6) {
     const ColorBendsComp = ColorBends as any;
     return (
       <div className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-80">
@@ -219,7 +233,7 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033' }
   }
 
   // Step 7: React Bits <Galaxy />
-  if (shaderStep === 7) {
+  if (activeStep === 7) {
     const GalaxyComp = Galaxy as any;
     const hueShift = hexToHueShift(colorHex);
     return (
