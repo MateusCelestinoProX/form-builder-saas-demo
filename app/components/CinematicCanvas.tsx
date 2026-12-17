@@ -80,6 +80,7 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033', 
     setActiveStep(queueRef.current[0]);
 
     const interval = setInterval(() => {
+      if (document.hidden) return;
       const nextIdx = queueIdxRef.current + 1;
       if (nextIdx >= queueRef.current.length) {
         const lastStep = queueRef.current[queueRef.current.length - 1];
@@ -100,17 +101,35 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033', 
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    const gl = canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'low-power',
+    }) || canvas.getContext('webgl', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'low-power',
+    });
     if (!gl) return;
 
-    let animFrameId: number;
+    let animFrameId = 0;
     let time = 0;
     let lastTime = performance.now();
+    let lastRenderTime = 0;
+    let disposed = false;
+    let isTabVisible = !document.hidden;
+    let isInViewport = true;
+    let isWindowFocused = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = (window.innerWidth || 1280) * dpr;
-      canvas.height = (window.innerHeight || 720) * dpr;
+      const rawDpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(1.0, rawDpr > 1.5 ? 0.5 : 0.7);
+      canvas.width = Math.max(1, Math.floor((window.innerWidth || 1280) * dpr));
+      canvas.height = Math.max(1, Math.floor((window.innerHeight || 720) * dpr));
       gl.viewport(0, 0, canvas.width, canvas.height);
     };
 
@@ -242,8 +261,33 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033', 
     const colorLoc = gl.getUniformLocation(program, 'uColor');
     const stepLoc = gl.getUniformLocation(program, 'uStep');
 
+    const isPaused = () => disposed || !isTabVisible || !isInViewport;
+
+    const scheduleRender = () => {
+      if (isPaused() || animFrameId !== 0) return;
+      lastTime = performance.now();
+      animFrameId = requestAnimationFrame(render);
+    };
+
+    const stopRender = () => {
+      if (animFrameId !== 0) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = 0;
+      }
+    };
+
     const render = (timestamp: number) => {
-      const dt = (timestamp - lastTime) * 0.001;
+      animFrameId = 0;
+      if (isPaused()) return;
+      animFrameId = requestAnimationFrame(render);
+
+      const frameInterval = isWindowFocused ? 33.33 : 95;
+      if (lastRenderTime !== 0 && timestamp - lastRenderTime < frameInterval) {
+        return;
+      }
+      lastRenderTime = timestamp;
+
+      const dt = Math.min(0.05, Math.max(0.001, (timestamp - lastTime) * 0.001));
       lastTime = timestamp;
       time += dt;
 
@@ -257,19 +301,51 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033', 
       gl.uniform3f(colorLoc, r, g, b);
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
-
-      animFrameId = requestAnimationFrame(render);
     };
 
-    animFrameId = requestAnimationFrame(render);
+    const intersectionObserver = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver((entries) => {
+          const entry = entries[0];
+          isInViewport = entry ? entry.isIntersecting || entry.intersectionRatio > 0 : true;
+          if (isInViewport && isTabVisible) scheduleRender();
+          else stopRender();
+        }, { threshold: 0 })
+      : null;
+
+    if (intersectionObserver) intersectionObserver.observe(canvas);
+
+    const onVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      if (isTabVisible && isInViewport) scheduleRender();
+      else stopRender();
+    };
+    const onFocus = () => {
+      isWindowFocused = true;
+      if (isTabVisible && isInViewport) scheduleRender();
+    };
+    const onBlur = () => {
+      isWindowFocused = false;
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange, { passive: true });
+    window.addEventListener('focus', onFocus, { passive: true });
+    window.addEventListener('blur', onBlur, { passive: true });
+
+    scheduleRender();
 
     return () => {
+      disposed = true;
+      stopRender();
+      if (intersectionObserver) intersectionObserver.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('blur', onBlur);
       window.removeEventListener('resize', resize);
-      cancelAnimationFrame(animFrameId);
       gl.deleteBuffer(posBuf);
       gl.deleteProgram(program);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, [activeStep, colorHex]);
 
@@ -277,7 +353,7 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033', 
   if (activeStep === 5) {
     const BeamsComp = Beams as any;
     return (
-      <div data-shader-step={activeStep} className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-85">
+      <div data-shader-step={activeStep} className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-85" style={{ contain: 'strict' }}>
         <BeamsComp 
           lightColor={colorHex}
           beamWidth={2.5}
@@ -294,7 +370,7 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033', 
   if (activeStep === 6) {
     const ColorBendsComp = ColorBends as any;
     return (
-      <div data-shader-step={activeStep} className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-80">
+      <div data-shader-step={activeStep} className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-80" style={{ contain: 'strict' }}>
         <ColorBendsComp 
           colors={[colorHex, '#000000', colorHex]}
           rotation={45}
@@ -313,7 +389,7 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033', 
     const GalaxyComp = Galaxy as any;
     const hueShift = hexToHueShift(colorHex);
     return (
-      <div data-shader-step={activeStep} className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-80">
+      <div data-shader-step={activeStep} className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-80" style={{ contain: 'strict' }}>
         <GalaxyComp 
           hueShift={hueShift}
           density={1.6}
@@ -333,6 +409,7 @@ export default function CinematicCanvas({ shaderStep = 1, colorHex = '#FF0033', 
       ref={canvasRef}
       data-shader-step={activeStep}
       className="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-80"
+      style={{ contain: 'strict' }}
     />
   );
 }

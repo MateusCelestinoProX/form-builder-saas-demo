@@ -53,11 +53,24 @@ class MetaBallsPopup {
     this.cursorBallSize = options.cursorBallSize || 3.0;
     this.clumpFactor = options.clumpFactor || 1.2;
 
-    this.gl = this.canvas.getContext('webgl2');
+    this.gl = this.canvas.getContext('webgl2', {
+      alpha: true,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'low-power'
+    });
     if (!this.gl) {
       console.warn('WebGL2 não disponível para MetaBalls');
       return;
     }
+
+    this.rafId = 0;
+    this.disposed = false;
+    this.lastRenderTime = 0;
+    this.isTabVisible = typeof document !== 'undefined' ? !document.hidden : true;
+    this.isInViewport = true;
+    this.isWindowFocused = typeof document !== 'undefined' && typeof document.hasFocus === 'function' ? document.hasFocus() : true;
 
     this.init();
   }
@@ -152,64 +165,150 @@ class MetaBallsPopup {
     }
 
     this.resize();
-    window.addEventListener('resize', () => this.resize());
+    this._onResize = () => this.resize();
+    window.addEventListener('resize', this._onResize);
 
     this.startTime = performance.now();
     this.mousePos = { x: 0, y: 0 };
 
+    this.uniforms = {
+      posLoc: gl.getAttribLocation(this.program, 'position'),
+      iResolution: gl.getUniformLocation(this.program, 'iResolution'),
+      iTime: gl.getUniformLocation(this.program, 'iTime'),
+      iMouse: gl.getUniformLocation(this.program, 'iMouse'),
+      iColor: gl.getUniformLocation(this.program, 'iColor'),
+      iCursorColor: gl.getUniformLocation(this.program, 'iCursorColor'),
+      iAnimationSize: gl.getUniformLocation(this.program, 'iAnimationSize'),
+      iBallCount: gl.getUniformLocation(this.program, 'iBallCount'),
+      iCursorBallSize: gl.getUniformLocation(this.program, 'iCursorBallSize'),
+      iClumpFactor: gl.getUniformLocation(this.program, 'iClumpFactor'),
+      enableTransparency: gl.getUniformLocation(this.program, 'enableTransparency'),
+      iMetaBalls: this.ballParams.map((_, i) => gl.getUniformLocation(this.program, `iMetaBalls[${i}]`))
+    };
+
     this.container = this.canvas.parentElement;
     if (this.container) {
-      this.container.addEventListener('mousemove', (e) => {
+      this._onMouseMove = (e) => {
+        if (this.isPaused()) return;
         const rect = this.container.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
         this.mousePos.x = (e.clientX - rect.left) / rect.width * this.canvas.width;
         this.mousePos.y = (1 - (e.clientY - rect.top) / rect.height) * this.canvas.height;
-      });
+      };
+      this.container.addEventListener('mousemove', this._onMouseMove, { passive: true });
     }
 
-    requestAnimationFrame((t) => this.render(t));
+    this._onVisibility = () => {
+      this.isTabVisible = !document.hidden;
+      if (this.isTabVisible && this.isInViewport) this.scheduleRender();
+      else this.stopRender();
+    };
+    this._onFocus = () => {
+      this.isWindowFocused = true;
+      if (this.isTabVisible && this.isInViewport) this.scheduleRender();
+    };
+    this._onBlur = () => {
+      this.isWindowFocused = false;
+    };
+
+    document.addEventListener('visibilitychange', this._onVisibility, { passive: true });
+    window.addEventListener('focus', this._onFocus, { passive: true });
+    window.addEventListener('blur', this._onBlur, { passive: true });
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      this._io = new IntersectionObserver((entries) => {
+        const entry = entries[0];
+        this.isInViewport = entry ? entry.isIntersecting || entry.intersectionRatio > 0 : true;
+        if (this.isInViewport && this.isTabVisible) this.scheduleRender();
+        else this.stopRender();
+      }, { threshold: 0 });
+      this._io.observe(this.canvas);
+    }
+
+    this.scheduleRender();
+  }
+
+  isPaused() {
+    if (this.disposed || !this.isTabVisible || !this.isInViewport) return true;
+    if (this.canvas && this.canvas.offsetParent === null && getComputedStyle(this.canvas).position !== 'fixed') return true;
+    return false;
+  }
+
+  scheduleRender() {
+    if (this.isPaused() || this.rafId !== 0) return;
+    this.rafId = requestAnimationFrame((t) => this.render(t));
+  }
+
+  stopRender() {
+    if (this.rafId !== 0) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+  }
+
+  destroy() {
+    this.disposed = true;
+    this.stopRender();
+    if (this._io) this._io.disconnect();
+    window.removeEventListener('resize', this._onResize);
+    document.removeEventListener('visibilitychange', this._onVisibility);
+    window.removeEventListener('focus', this._onFocus);
+    window.removeEventListener('blur', this._onBlur);
+    if (this.container && this._onMouseMove) {
+      this.container.removeEventListener('mousemove', this._onMouseMove);
+    }
+    if (this.gl) {
+      this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
   }
 
   resize() {
     if (!this.canvas) return;
     const parent = this.canvas.parentElement;
     if (!parent) return;
-    const width = parent.clientWidth;
-    const height = parent.clientHeight;
+    const rawDpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(1.0, rawDpr > 1.5 ? 0.5 : 0.7);
+    const width = Math.max(1, Math.floor(parent.clientWidth * dpr));
+    const height = Math.max(1, Math.floor(parent.clientHeight * dpr));
     this.canvas.width = width;
     this.canvas.height = height;
     this.gl.viewport(0, 0, width, height);
   }
 
   render(timestamp) {
-    if (!this.canvas || !this.gl) return;
+    this.rafId = 0;
+    if (!this.canvas || !this.gl || this.isPaused()) return;
+    this.rafId = requestAnimationFrame((t) => this.render(t));
+
+    const frameInterval = this.isWindowFocused ? 33.33 : 95;
+    if (this.lastRenderTime !== 0 && timestamp - this.lastRenderTime < frameInterval) {
+      return;
+    }
+    this.lastRenderTime = timestamp;
+
     const gl = this.gl;
     const elapsed = (timestamp - this.startTime) * 0.001;
+    const u = this.uniforms;
 
     gl.useProgram(this.program);
 
-    const posLoc = gl.getAttribLocation(this.program, 'position');
-    gl.enableVertexAttribArray(posLoc);
-    gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(u.posLoc);
+    gl.vertexAttribPointer(u.posLoc, 2, gl.FLOAT, false, 0, 0);
 
-    const resLoc = gl.getUniformLocation(this.program, 'iResolution');
-    gl.uniform3f(resLoc, this.canvas.width, this.canvas.height, 0);
-
-    const timeLoc = gl.getUniformLocation(this.program, 'iTime');
-    gl.uniform1f(timeLoc, elapsed);
-
-    const mouseLoc = gl.getUniformLocation(this.program, 'iMouse');
-    gl.uniform3f(mouseLoc, this.mousePos.x, this.mousePos.y, 0);
+    gl.uniform3f(u.iResolution, this.canvas.width, this.canvas.height, 0);
+    gl.uniform1f(u.iTime, elapsed);
+    gl.uniform3f(u.iMouse, this.mousePos.x, this.mousePos.y, 0);
 
     const [r1, g1, b1] = parseHexColor(this.color);
     const [r2, g2, b2] = parseHexColor(this.cursorBallColor);
 
-    gl.uniform3f(gl.getUniformLocation(this.program, 'iColor'), r1, g1, b1);
-    gl.uniform3f(gl.getUniformLocation(this.program, 'iCursorColor'), r2, g2, b2);
-    gl.uniform1f(gl.getUniformLocation(this.program, 'iAnimationSize'), this.animationSize);
-    gl.uniform1i(gl.getUniformLocation(this.program, 'iBallCount'), this.ballParams.length);
-    gl.uniform1f(gl.getUniformLocation(this.program, 'iCursorBallSize'), this.cursorBallSize);
-    gl.uniform1f(gl.getUniformLocation(this.program, 'iClumpFactor'), this.clumpFactor);
-    gl.uniform1i(gl.getUniformLocation(this.program, 'enableTransparency'), 1);
+    gl.uniform3f(u.iColor, r1, g1, b1);
+    gl.uniform3f(u.iCursorColor, r2, g2, b2);
+    gl.uniform1f(u.iAnimationSize, this.animationSize);
+    gl.uniform1i(u.iBallCount, this.ballParams.length);
+    gl.uniform1f(u.iCursorBallSize, this.cursorBallSize);
+    gl.uniform1f(u.iClumpFactor, this.clumpFactor);
+    gl.uniform1i(u.enableTransparency, 1);
 
     // Uniform array de metaballs
     for (let i = 0; i < this.ballParams.length; i++) {
@@ -219,13 +318,10 @@ class MetaBallsPopup {
       const x = Math.cos(th) * p.baseScale * this.clumpFactor;
       const y = Math.sin(th + dt * p.toggle) * p.baseScale * this.clumpFactor;
 
-      const loc = gl.getUniformLocation(this.program, `iMetaBalls[${i}]`);
-      gl.uniform3f(loc, x, y, p.radius);
+      gl.uniform3f(u.iMetaBalls[i], x, y, p.radius);
     }
 
     gl.drawArrays(gl.TRIANGLES, 0, 6);
-
-    requestAnimationFrame((t) => this.render(t));
   }
 }
 

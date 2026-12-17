@@ -179,12 +179,13 @@ export default function ColorBends({
 
     const renderer = new THREE.WebGLRenderer({
       antialias: false,
-      powerPreference: 'high-performance',
+      powerPreference: 'low-power',
       alpha: true
     });
     rendererRef.current = renderer;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const rawDpr = window.devicePixelRatio || 1;
+    renderer.setPixelRatio(Math.min(1.0, rawDpr > 1.5 ? 0.5 : 0.7));
     renderer.setClearColor(0x000000, transparent ? 0 : 1);
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -211,7 +212,38 @@ export default function ColorBends({
       window.addEventListener('resize', handleResize);
     }
 
-    const loop = () => {
+    let disposed = false;
+    let isTabVisible = !document.hidden;
+    let isInViewport = true;
+    let isWindowFocused = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
+    let lastRenderTime = 0;
+
+    const isPaused = () => disposed || !isTabVisible || !isInViewport;
+
+    const scheduleLoop = () => {
+      if (isPaused() || rafRef.current !== null) return;
+      clock.getDelta();
+      rafRef.current = requestAnimationFrame(loop);
+    };
+
+    const stopLoop = () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+
+    const loop = (now) => {
+      rafRef.current = null;
+      if (isPaused()) return;
+      rafRef.current = requestAnimationFrame(loop);
+
+      const frameInterval = isWindowFocused ? 33.33 : 95;
+      if (lastRenderTime !== 0 && now - lastRenderTime < frameInterval) {
+        return;
+      }
+      lastRenderTime = now;
+
       const dt = clock.getDelta();
       const elapsed = clock.elapsedTime;
       material.uniforms.uTime.value = elapsed;
@@ -228,12 +260,44 @@ export default function ColorBends({
       cur.lerp(tgt, amt);
       material.uniforms.uPointer.value.copy(cur);
       renderer.render(scene, camera);
-      rafRef.current = requestAnimationFrame(loop);
     };
-    rafRef.current = requestAnimationFrame(loop);
+
+    const io = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver((entries) => {
+          const entry = entries[0];
+          isInViewport = entry ? entry.isIntersecting || entry.intersectionRatio > 0 : true;
+          if (isInViewport && isTabVisible) scheduleLoop();
+          else stopLoop();
+        }, { threshold: 0 })
+      : null;
+    if (io) io.observe(container);
+
+    const onVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      if (isTabVisible && isInViewport) scheduleLoop();
+      else stopLoop();
+    };
+    const onFocus = () => {
+      isWindowFocused = true;
+      if (isTabVisible && isInViewport) scheduleLoop();
+    };
+    const onBlur = () => {
+      isWindowFocused = false;
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange, { passive: true });
+    window.addEventListener('focus', onFocus, { passive: true });
+    window.addEventListener('blur', onBlur, { passive: true });
+
+    scheduleLoop();
 
     return () => {
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      disposed = true;
+      stopLoop();
+      if (io) io.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('blur', onBlur);
       if (resizeObserverRef.current) resizeObserverRef.current.disconnect();
       else window.removeEventListener('resize', handleResize);
       geometry.dispose();

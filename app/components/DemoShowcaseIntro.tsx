@@ -18,6 +18,7 @@ export default function DemoShowcaseIntro({
 
   useEffect(() => {
     const timer = setInterval(() => {
+      if (document.hidden) return;
       setProgress((prev) => {
         if (prev >= 100) {
           clearInterval(timer);

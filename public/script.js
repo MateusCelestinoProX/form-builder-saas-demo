@@ -31,6 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let secondsLeft = 6;
 
   const countdownInterval = setInterval(() => {
+    if (document.hidden) return;
     secondsLeft--;
     if (secondsLeft > 0) {
       timerText.textContent = `Aguarde (${secondsLeft}s)...`;

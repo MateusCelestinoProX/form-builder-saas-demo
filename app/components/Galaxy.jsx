@@ -200,9 +200,14 @@ export default function Galaxy({
   useEffect(() => {
     if (!ctnDom.current) return;
     const ctn = ctnDom.current;
+    const rawDpr = window.devicePixelRatio || 1;
+    const optimizedDpr = Math.min(1.0, rawDpr > 1.5 ? 0.5 : 0.7);
     const renderer = new Renderer({
       alpha: transparent,
-      premultipliedAlpha: false
+      premultipliedAlpha: false,
+      antialias: false,
+      powerPreference: 'low-power',
+      dpr: optimizedDpr
     });
     const gl = renderer.gl;
 
@@ -263,10 +268,38 @@ export default function Galaxy({
     });
 
     const mesh = new Mesh(gl, { geometry, program });
-    let animateId;
+    let animateId = 0;
+    let disposed = false;
+    let isTabVisible = !document.hidden;
+    let isInViewport = true;
+    let isWindowFocused = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
+    let lastRenderTime = 0;
+
+    const isPaused = () => disposed || !isTabVisible || !isInViewport;
+
+    const scheduleRender = () => {
+      if (isPaused() || animateId !== 0) return;
+      animateId = requestAnimationFrame(update);
+    };
+
+    const stopRender = () => {
+      if (animateId !== 0) {
+        cancelAnimationFrame(animateId);
+        animateId = 0;
+      }
+    };
 
     function update(t) {
+      animateId = 0;
+      if (isPaused()) return;
       animateId = requestAnimationFrame(update);
+
+      const frameInterval = isWindowFocused ? 33.33 : 95;
+      if (lastRenderTime !== 0 && t - lastRenderTime < frameInterval) {
+        return;
+      }
+      lastRenderTime = t;
+
       if (!disableAnimation) {
         program.uniforms.uTime.value = t * 0.001;
         program.uniforms.uStarSpeed.value = (t * 0.001 * starSpeed) / 10.0;
@@ -284,7 +317,35 @@ export default function Galaxy({
 
       renderer.render({ scene: mesh });
     }
-    animateId = requestAnimationFrame(update);
+
+    const io = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver((entries) => {
+          const entry = entries[0];
+          isInViewport = entry ? entry.isIntersecting || entry.intersectionRatio > 0 : true;
+          if (isInViewport && isTabVisible) scheduleRender();
+          else stopRender();
+        }, { threshold: 0 })
+      : null;
+    if (io) io.observe(ctn);
+
+    const onVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      if (isTabVisible && isInViewport) scheduleRender();
+      else stopRender();
+    };
+    const onFocus = () => {
+      isWindowFocused = true;
+      if (isTabVisible && isInViewport) scheduleRender();
+    };
+    const onBlur = () => {
+      isWindowFocused = false;
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange, { passive: true });
+    window.addEventListener('focus', onFocus, { passive: true });
+    window.addEventListener('blur', onBlur, { passive: true });
+
+    scheduleRender();
     ctn.appendChild(gl.canvas);
 
     function handleMouseMove(e) {
@@ -305,7 +366,12 @@ export default function Galaxy({
     }
 
     return () => {
-      cancelAnimationFrame(animateId);
+      disposed = true;
+      stopRender();
+      if (io) io.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('blur', onBlur);
       window.removeEventListener('resize', resize);
       if (mouseInteraction) {
         ctn.removeEventListener('mousemove', handleMouseMove);

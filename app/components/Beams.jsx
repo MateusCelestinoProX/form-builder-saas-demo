@@ -3,7 +3,7 @@
 
 import { forwardRef, useImperativeHandle, useEffect, useRef, useMemo } from 'react';
 import * as THREE from 'three';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { PerspectiveCamera } from '@react-three/drei';
 import { degToRad } from 'three/src/math/MathUtils.js';
 
@@ -49,11 +49,109 @@ function extendMaterial(BaseMaterial, cfg) {
   return mat;
 }
 
-const CanvasWrapper = ({ children }) => (
-  <Canvas dpr={[1, 2]} frameloop="always" className="beams-container">
-    {children}
-  </Canvas>
-);
+const FrameDriver = ({ containerRef }) => {
+  const invalidate = useThree((s) => s.invalidate);
+
+  useEffect(() => {
+    let rafId = 0;
+    let disposed = false;
+    let isTabVisible = !document.hidden;
+    let isInViewport = true;
+    let isWindowFocused = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
+    let lastRender = 0;
+
+    const isPaused = () => disposed || !isTabVisible || !isInViewport;
+
+    const tick = (now) => {
+      rafId = 0;
+      if (isPaused()) return;
+      rafId = requestAnimationFrame(tick);
+      const frameInterval = isWindowFocused ? 33.33 : 95;
+      if (lastRender === 0 || now - lastRender >= frameInterval) {
+        lastRender = now;
+        invalidate();
+      }
+    };
+
+    const schedule = () => {
+      if (isPaused() || rafId !== 0) return;
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const stop = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const io = typeof IntersectionObserver !== 'undefined' && containerRef.current
+      ? new IntersectionObserver((entries) => {
+          const entry = entries[0];
+          isInViewport = entry ? entry.isIntersecting || entry.intersectionRatio > 0 : true;
+          if (isInViewport && isTabVisible) schedule();
+          else stop();
+        }, { threshold: 0 })
+      : null;
+    if (io && containerRef.current) io.observe(containerRef.current);
+
+    const onVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      if (isTabVisible && isInViewport) schedule();
+      else stop();
+    };
+    const onFocus = () => {
+      isWindowFocused = true;
+      if (isTabVisible && isInViewport) schedule();
+    };
+    const onBlur = () => {
+      isWindowFocused = false;
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange, { passive: true });
+    window.addEventListener('focus', onFocus, { passive: true });
+    window.addEventListener('blur', onBlur, { passive: true });
+    schedule();
+
+    return () => {
+      disposed = true;
+      stop();
+      if (io) io.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [containerRef, invalidate]);
+
+  return null;
+};
+
+const CanvasWrapper = ({ children }) => {
+  const wrapperRef = useRef(null);
+  const dpr = typeof window !== 'undefined'
+    ? Math.min(1.0, (window.devicePixelRatio || 1) > 1.5 ? 0.5 : 0.7)
+    : 0.7;
+
+  return (
+    <div ref={wrapperRef} className="beams-container" style={{ width: '100%', height: '100%', contain: 'strict' }}>
+      <Canvas
+        dpr={dpr}
+        frameloop="demand"
+        gl={{ antialias: false, powerPreference: 'low-power' }}
+        onCreated={({ gl }) => {
+          return () => {
+            gl.dispose();
+            gl.forceContextLoss();
+          };
+        }}
+        className="beams-container"
+      >
+        <FrameDriver containerRef={wrapperRef} />
+        {children}
+      </Canvas>
+    </div>
+  );
+};
 
 const hexToNormalizedRGB = hex => {
   const clean = hex.replace('#', '');

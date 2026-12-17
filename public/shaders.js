@@ -21,7 +21,19 @@ class ShaderEngine {
     this.canvas = document.getElementById(canvasId);
     if (!this.canvas) return;
 
-    this.gl = this.canvas.getContext('webgl2') || this.canvas.getContext('webgl');
+    this.gl = this.canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'low-power'
+    }) || this.canvas.getContext('webgl', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'low-power'
+    });
     if (!this.gl) {
       console.warn('WebGL não suportado pelo navegador.');
       return;
@@ -35,14 +47,49 @@ class ShaderEngine {
     this.transitionProgress = 1.0;
     this.time = 0;
     this.lastTime = performance.now();
+    this.lastRenderTime = 0;
+    this.rafId = 0;
+    this.disposed = false;
+    this.isTabVisible = typeof document !== 'undefined' ? !document.hidden : true;
+    this.isInViewport = true;
+    this.isWindowFocused = typeof document !== 'undefined' && typeof document.hasFocus === 'function' ? document.hasFocus() : true;
 
     this.initShaders();
     this.resize();
 
-    window.addEventListener('resize', () => this.resize());
-    requestAnimationFrame((t) => this.render(t));
+    this._onResize = () => this.resize();
+    this._onVisibility = () => {
+      this.isTabVisible = !document.hidden;
+      if (this.isTabVisible && this.isInViewport) this.scheduleRender();
+      else this.stopRender();
+    };
+    this._onFocus = () => {
+      this.isWindowFocused = true;
+      if (this.isTabVisible && this.isInViewport) this.scheduleRender();
+    };
+    this._onBlur = () => {
+      this.isWindowFocused = false;
+    };
+
+    window.addEventListener('resize', this._onResize);
+    document.addEventListener('visibilitychange', this._onVisibility, { passive: true });
+    window.addEventListener('focus', this._onFocus, { passive: true });
+    window.addEventListener('blur', this._onBlur, { passive: true });
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      this._io = new IntersectionObserver((entries) => {
+        const entry = entries[0];
+        this.isInViewport = entry ? entry.isIntersecting || entry.intersectionRatio > 0 : true;
+        if (this.isInViewport && this.isTabVisible) this.scheduleRender();
+        else this.stopRender();
+      }, { threshold: 0 });
+      this._io.observe(this.canvas);
+    }
+
+    this.scheduleRender();
 
     this.autoCycleInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       this.queueIndex += 1;
       if (this.queueIndex >= this.queue.length) {
         const lastStep = this.queue[this.queue.length - 1];
@@ -53,13 +100,45 @@ class ShaderEngine {
     }, 3000);
   }
 
+  isPaused() {
+    return this.disposed || !this.isTabVisible || !this.isInViewport;
+  }
+
+  scheduleRender() {
+    if (this.isPaused() || this.rafId !== 0) return;
+    this.lastTime = performance.now();
+    this.rafId = requestAnimationFrame((t) => this.render(t));
+  }
+
+  stopRender() {
+    if (this.rafId !== 0) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+  }
+
+  destroy() {
+    this.disposed = true;
+    this.stopRender();
+    if (this.autoCycleInterval) clearInterval(this.autoCycleInterval);
+    if (this._io) this._io.disconnect();
+    window.removeEventListener('resize', this._onResize);
+    document.removeEventListener('visibilitychange', this._onVisibility);
+    window.removeEventListener('focus', this._onFocus);
+    window.removeEventListener('blur', this._onBlur);
+    if (this.gl) {
+      this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+  }
+
   resize() {
     if (!this.canvas) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rawDpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(1.0, rawDpr > 1.5 ? 0.5 : 0.7);
     this.width = window.innerWidth || 1280;
     this.height = window.innerHeight || 720;
-    this.canvas.width = this.width * dpr;
-    this.canvas.height = this.height * dpr;
+    this.canvas.width = Math.max(1, Math.floor(this.width * dpr));
+    this.canvas.height = Math.max(1, Math.floor(this.height * dpr));
     this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
   }
 
@@ -260,8 +339,18 @@ class ShaderEngine {
   }
 
   render(timestamp) {
+    this.rafId = 0;
+    if (this.isPaused()) return;
+    this.rafId = requestAnimationFrame((t) => this.render(t));
+
+    const frameInterval = this.isWindowFocused ? 33.33 : 95;
+    if (this.lastRenderTime !== 0 && timestamp - this.lastRenderTime < frameInterval) {
+      return;
+    }
+    this.lastRenderTime = timestamp;
+
     const now = performance.now();
-    const dt = (now - this.lastTime) * 0.001;
+    const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) * 0.001));
     this.lastTime = now;
     this.time += dt;
 
@@ -288,8 +377,6 @@ class ShaderEngine {
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     }
-
-    requestAnimationFrame((t) => this.render(t));
   }
 }
 
